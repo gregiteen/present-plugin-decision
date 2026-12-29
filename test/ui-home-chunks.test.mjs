@@ -107,7 +107,7 @@ test('Home reads status, sets and log on open and calls the provider only on a c
   assert.ok(/addEventListener\('click', \(\) => this\.runSmoke\(\)\)/.test(source), 'smoke test is bound to a click');
   assert.ok(/addEventListener\('click', \(\) => this\.runCompose\(\)\)/.test(source), 'compose is bound to a click');
   assert.ok(/addEventListener\('click', \(\) => this\.runSet\(/.test(source), 'run is bound to a click');
-  assert.ok(source.includes('No Total Recall host is connected'), 'explicit unavailable state');
+  assert.ok(source.includes('No Present host is connected'), 'explicit unavailable state');
   assert.ok(source.includes("setAttribute('data-loaded'"), 'guards against the frame calling load() a second time');
   for (const leak of ['.model}', 'd.model', 'd.endpoint', 'ev.model', 'ev.endpoint_used}']) assert.ok(!source.includes(leak), `Home does not render ${leak}`);
 });

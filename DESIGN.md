@@ -1,6 +1,6 @@
 ---
 name: Decisions
-description: Typed decisions with confidence gates, question-set fallbacks and a recorded decision log for a Total Recall brain.
+description: Typed decisions with confidence gates, question-set fallbacks and a recorded decision log for a Present brain.
 colors:
   primary: "#7c3aed"
   primary-hover: "#8b5cf6"

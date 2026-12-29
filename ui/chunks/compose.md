@@ -35,5 +35,5 @@ panel: home
     <li>For a named saved page, pass <code>--page</code>, <code>--title</code> and <code>--brain</code> to the compose command. Open the page from Saved pages in the left drawer.</li>
     <li>The dashboard publishes the page and reports its <code>path</code>, or the reason it did not publish.</li>
   </ol>
-  <p class="notice" data-design-component="notice">Composing needs Total Recall with a configured dashboard connection.</p>
+  <p class="notice" data-design-component="notice">Composing needs Present with a configured dashboard connection.</p>
 </section>

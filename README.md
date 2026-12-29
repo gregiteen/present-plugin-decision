@@ -1,12 +1,12 @@
 # tr-plugin-decision
 
-White-label Total Recall decision plugin: typed decisions (choice, yes/no, score) from a System One decision model with confidence gates, fallbacks and SSSS decision records; the layout engine for composing UI from SSSS documents.
+White-label Present decision plugin: typed decisions (choice, yes/no, score) from a System One decision model with confidence gates, fallbacks and SSSS decision records; the layout engine for composing UI from SSSS documents.
 
 Status: source tests cover canonical question parsing, recursive state hashing and native SSSS decision records. Provider and consumer acceptance is tracked in `docs/projects/`.
 
 ## Quick start
 
-Run these commands with the installed Total Recall CLI. Prepare a typed question set for a configured provider.
+Run these commands with the installed Present CLI. Prepare a typed question set for a configured provider.
 
 ### First workflow
 
@@ -56,7 +56,7 @@ npm test              # Run all tests
 node cli.mjs          # Direct CLI invocation
 ```
 
-Install into a Total Recall brain: `total-recall plugin install <git url of this repo>`.
+Install into a Present brain: `total-recall plugin install <git url of this repo>`.
 
 ## Question Sets
 
@@ -66,7 +66,7 @@ Live in `vault/decisions/<set-id>.md` as SSSS frontmatter documents (type: `deci
 
 The plugin writes decision events through the native SSSS state service and validates question-set frontmatter and gates. Its native Home shows question sets, confidence gates and the decision log. Six portable SSSS blocks cover all declared operations. [Decision project tracker](docs/projects/in-progress/TR_PLUGIN_DECISION_MASTER/TR_PLUGIN_DECISION_MASTER_PROJECT_TRACKER.md)
 
-## Install in Total Recall
+## Install in Present
 
 Install with `total-recall plugin install <git URL of this repository>`. Select the current Jev Decisions model from [OpenRouter's Jev guide](https://openrouter.ai/docs/guides/community/jev) and save it in AI Models. Read the model and key availability with `total-recall decision status`.
 
