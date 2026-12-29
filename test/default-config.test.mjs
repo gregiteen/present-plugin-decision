@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-const router = 'https://openrouter.ai/api/alpha/decisions';
+const router = 'https://openrouter.ai/api/v1/decisions';
 const openai = 'https://api.openai.com/v1/decisions';
 const profileArgs = ['ai-models', 'profile', 'get', '--app', 'decision', '--use', 'default', '--json'];
 
@@ -298,4 +298,20 @@ test('run emits safe owner codes for bad timeouts, URLs, input and saved configu
     assert.deepEqual(result.out, { ok: false, error, error_code: code });
     assert.ok(result.calls.every(call => Array.isArray(call)));
   }
+});
+
+test('--profile browser-fast resolves decision/browser-fast and preserves legacy alpha endpoint override', t => {
+  const run = fixture(t);
+  const status = run({ args: ['status', '--profile', 'browser-fast'], target: { provider: 'openrouter', model: 'typesafe/jev-1.16' } });
+  assert.equal(status.exit, 0);
+  assert.equal(status.out.profile, 'decision/browser-fast');
+  assert.equal(status.out.model, 'typesafe/jev-1.16');
+  assert.deepEqual(status.calls[0], ['ai-models', 'profile', 'get', '--app', 'decision', '--use', 'browser-fast', '--json']);
+
+  const legacy = run({
+    args: ['test', '--profile', 'decision/browser-fast', '--endpoint', 'https://openrouter.ai/api/alpha/decisions'],
+    target: { provider: 'openrouter', model: 'typesafe/jev-1.16' },
+  });
+  assert.equal(legacy.exit, 0);
+  assert.equal(legacy.calls.at(-1).endpoint, 'https://openrouter.ai/api/alpha/decisions');
 });

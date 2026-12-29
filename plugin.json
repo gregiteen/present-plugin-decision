@@ -4,8 +4,16 @@
   "name": "Decisions",
   "version": "0.4.6",
   "description": "Typed decisions (choice, yes/no, score) on the OpenAI Decisions API or OpenRouter, with confidence gates, fallbacks and SSSS decision records.",
-  "author": "Total Recall contributors",
+  "author": "Present contributors",
   "license": "MIT",
+  "capability": {
+    "entry": "capability/index.mjs",
+    "exports": [
+      "evaluateConfidenceGate",
+      "selectUiBlocksDeterministic",
+      "createDecisionClient"
+    ]
+  },
   "reuse": {
     "commands": [
       "total-recall auth secret",
@@ -165,7 +173,7 @@
     {
       "id": "decision",
       "path": "./skills/decision/SKILL.md",
-      "description": "White-label Total Recall decision plugin: typed decisions (choice, yes/no, score) from a System One decision model with confidence gates, fallbacks and SSSS decision records; the layout engine for composing UI from SSSS documents."
+      "description": "White-label Present decision plugin: typed decisions (choice, yes/no, score) from a System One decision model with confidence gates, fallbacks and SSSS decision records; the layout engine for composing UI from SSSS documents."
     }
   ],
   "ui": {

@@ -97,13 +97,13 @@
   "config_properties": {
     "model": {
       "type": "string",
-      "description": "OpenRouter model identifier for typed decisions (e.g., deepseek/deepseek-v4.1-flash or typesafe/jev-1.13). Required to enable decisions."
+      "description": "OpenRouter model identifier for typed decisions (e.g., typesafe/jev-1.16 or deepseek/deepseek-v4.1-flash). Required to enable decisions."
     },
     "endpoint": {
       "type": "string",
       "format": "uri",
-      "default": "https://openrouter.ai/api/alpha/decisions",
-      "description": "Primary Decisions API endpoint URL."
+      "default": "https://openrouter.ai/api/v1/decisions",
+      "description": "Primary Decisions API v1 endpoint URL."
     },
     "fallback_endpoint": {
       "type": "string",

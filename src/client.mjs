@@ -14,12 +14,14 @@ import { DecisionFailure } from './failures.mjs';
  *   - each question needs `instructions`;
  *   - `noul.criteria` is optional and has exactly `true` and `false`;
  *   - `choice.criteria` maps option name -> description (an object, not a string);
- *   - `score.criteria` is an ORDERED ARRAY, lowest level first.
+ *   - `score.criteria` is an ORDERED ARRAY, lowest level first;
+ *   - `box` locates a visual/layout target and returns [x1, y1, x2, y2].
  *
- * With that shape the endpoint answers normally. Reference:
- * https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request
+ * With that shape the v1 Decisions endpoint answers normally. Reference:
+ * https://openrouter.ai/docs/guides/features/decisions-v1
  */
-export const DEFAULT_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
+export const DEFAULT_ENDPOINT = 'https://openrouter.ai/api/v1/decisions';
+export const LEGACY_ALPHA_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
 /** TypeSafe System One path; same contract, for clients already on that SDK. */
 export const FALLBACK_ENDPOINT = 'https://openrouter.ai/api/v1/systemone';
 export const DEFAULT_TIMEOUT_MS = 30000;
@@ -58,6 +60,8 @@ export async function requestDecision(options = {}) {
 
 export async function requestConfiguredDecision(options) {
   const { resolveConfigs, requireCredentialBinding } = await import('./config.mjs');
+  const requestedBudget = Number(options?.timeout ?? options?.timeoutMs);
+  const deadline = Number.isInteger(requestedBudget) && requestedBudget > 0 ? Date.now() + requestedBudget : null;
   let setupFailure;
   let attempted = false;
   for (const { config, error } of resolveConfigs(options)) {
@@ -70,8 +74,14 @@ export async function requestConfiguredDecision(options) {
       setupFailure ??= failure;
       continue;
     }
+    let targetTimeoutMs = config.timeoutMs;
+    if (deadline !== null) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      targetTimeoutMs = Math.min(config.timeoutMs, remaining);
+    }
     attempted = true;
-    const decision = await requestTarget({ ...options, ...config, ...resolved });
+    const decision = await requestTarget({ ...options, ...config, ...resolved, timeoutMs: targetTimeoutMs });
     if (decision) return decision;
   }
   if (!attempted && setupFailure) throw setupFailure;
@@ -140,12 +150,12 @@ async function requestTarget(options) {
 
       const latencyMs = Date.now() - start;
       if (!res.ok) {
-        await reportProviderFailure(res, { provider, credential, reportCreditError });
+        await reportProviderFailure(res, { provider, credential, reportCreditError, profileUse: options.profileUse });
         return { ok: false, status: res.status };
       }
 
       const json = await res.json();
-      // Translate the chat-completions envelope into the `answers` payload the
+      // Translate the Decisions envelope into the `answers` payload the
       // Decision container expects. A model that returns prose, truncated JSON
       // or a refusal must read as a failure — never as a confident default.
       const parsed = extractAnswers(json, questions);
@@ -161,8 +171,8 @@ async function requestTarget(options) {
           endpointUsed: targetUrl,
           model: json?.model || model,
           cost: json?.usage?.cost ?? 0,
-          inputTokens: json?.usage?.prompt_tokens ?? 0,
-          outputTokens: json?.usage?.completion_tokens ?? 0,
+          inputTokens: json?.usage?.input_tokens ?? json?.usage?.prompt_tokens ?? 0,
+          outputTokens: json?.usage?.output_tokens ?? json?.usage?.completion_tokens ?? 0,
         },
       };
     } catch {
@@ -196,7 +206,7 @@ async function reportHostCreditError(details) {
   if (!report.ok) throw new Error('Operator Alerts did not confirm delivery');
 }
 
-async function reportProviderFailure(response, { provider, credential, reportCreditError = reportHostCreditError }) {
+async function reportProviderFailure(response, { provider, credential, reportCreditError = reportHostCreditError, profileUse = 'default' }) {
   if (provider === 'openrouter' && response.status !== 402) return;
   if (provider === 'openai' && !credential) return;
   let code;
@@ -204,7 +214,7 @@ async function reportProviderFailure(response, { provider, credential, reportCre
   if (provider === 'openai' && code !== 'credit_balance_exhausted') return;
   try {
     await reportCreditError({
-      provider, status: response.status, credential, app: 'decision', use: 'default',
+      provider, status: response.status, credential, app: 'decision', use: profileUse || 'default',
       code: typeof code === 'string' && /^[\w-]{1,80}$/.test(code) ? code : undefined,
     });
   } catch {
@@ -227,6 +237,7 @@ function targetShouldFallback(status, badBody) {
  *   noul   -> optional object with exactly true/false
  *   choice -> object mapping option name to description
  *   score  -> ordered array, lowest first
+ *   box    -> instructions only; locates [x1, y1, x2, y2] bounding coordinates
  * A plain criteria string is accepted as `instructions` rather than being sent
  * in a field the API would reject.
  */
@@ -283,10 +294,13 @@ export function extractAnswers(json, questions = {}) {
     if (expected === 'noul') {
       if (typeof a.noul !== 'number' || !Number.isFinite(a.noul)) continue;
       // `noul` is the probability of yes.
-      answers[key] = { value: a.noul >= 0.5, confidence: clamp01(a.noul >= 0.5 ? a.noul : 1 - a.noul) };
+      answers[key] = { value: a.noul >= 0.5, confidence: clamp01(a.noul >= 0.5 ? a.noul : 1 - a.noul), probability: clamp01(a.noul) };
     } else if (expected === 'score') {
       if (typeof a.score !== 'number' || !Number.isFinite(a.score)) continue;
       answers[key] = { value: a.score, confidence: clamp01(a.confidence ?? 1) };
+    } else if (expected === 'box') {
+      if (!Array.isArray(a.box) || a.box.length !== 4 || !a.box.every(n => typeof n === 'number' && Number.isFinite(n))) continue;
+      answers[key] = { value: a.box, box: a.box, confidence: clamp01(a.confidence ?? 1) };
     } else {
       if (typeof a.choice !== 'string' || !a.choice) continue;
       // An option the caller never offered is not an answer.
@@ -429,6 +443,8 @@ export async function requestOpenAiDecision({ apiKey, model, state, questions, t
 }
 
 const AGY_PAID_ENV = ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS'];
+export const AGY_MAX_FAST_BATCH_QUESTIONS = 16;
+export const AGY_MIN_LARGE_BATCH_TIMEOUT_MS = 12000;
 
 export function buildAgyDecisionSchema(questions = {}) {
   const properties = {};
@@ -487,6 +503,10 @@ export function buildAgyDecisionSchema(questions = {}) {
 
 export function requestAgyDecision({ model, state, questions, timeoutMs = DEFAULT_TIMEOUT_MS, spawnFn = spawnSync, env = process.env } = {}) {
   if (!model || !questions) return null;
+  const validQuestionCount = Object.values(questions).filter(def => def && typeof def === 'object').length;
+  if (validQuestionCount > AGY_MAX_FAST_BATCH_QUESTIONS && timeoutMs < AGY_MIN_LARGE_BATCH_TIMEOUT_MS) {
+    return null;
+  }
   const schema = buildAgyDecisionSchema(questions);
   const questionSpecs = {};
   for (const [name, def] of Object.entries(questions)) {

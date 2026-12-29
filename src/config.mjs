@@ -2,17 +2,25 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hasAuthSecret, readAuthSecret } from '../auth-client.mjs';
-import { decisionEndpoint, DEFAULT_ENDPOINT, FALLBACK_ENDPOINT, DEFAULT_TIMEOUT_MS, DECISION_PROVIDERS, OPENAI_DECISIONS_ENDPOINT, AGY_DECISIONS_ENDPOINT } from './client.mjs';
+import { decisionEndpoint, DEFAULT_ENDPOINT, LEGACY_ALPHA_ENDPOINT, FALLBACK_ENDPOINT, DEFAULT_TIMEOUT_MS, DECISION_PROVIDERS, OPENAI_DECISIONS_ENDPOINT, AGY_DECISIONS_ENDPOINT } from './client.mjs';
 import { DecisionFailure } from './failures.mjs';
 
 const CREDENTIAL = 'DECISION_MODEL_API_KEY';
 const OPENROUTER_CREDENTIAL = 'OPENROUTER_API_KEY';
 const OPENAI_CREDENTIAL = 'OPENAI_API_KEY';
-const DEFAULT_PROFILE = 'decision/default';
+const DEFAULT_PROFILE_USE = 'default';
+const OFFICIAL_OPENROUTER_ENDPOINTS = new Set([DEFAULT_ENDPOINT, LEGACY_ALPHA_ENDPOINT, FALLBACK_ENDPOINT]);
 
-function defaultTargets() {
+function normalizeProfileUse(raw) {
+  if (raw == null || raw === '') return DEFAULT_PROFILE_USE;
+  const trimmed = typeof raw === 'string' ? raw.trim().replace(/^decision\//, '') : '';
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(trimmed)) throw new DecisionFailure('profile_invalid');
+  return trimmed;
+}
+
+function defaultTargets(profileUse = DEFAULT_PROFILE_USE) {
   const binary = process.env.TOTAL_RECALL_BIN || 'total-recall';
-  const command = ['ai-models', 'profile', 'get', '--app', 'decision', '--use', 'default', '--json'];
+  const command = ['ai-models', 'profile', 'get', '--app', 'decision', '--use', profileUse, '--json'];
   const script = binary.endsWith('.mjs');
   const result = spawnSync(script ? process.execPath : binary, script ? [binary, ...command] : command, {
     encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024,
@@ -25,7 +33,12 @@ function defaultTargets() {
       typeof target?.model === 'string' && target.model.trim() && DECISION_PROVIDERS.includes(target.provider));
     if (targets.length) return targets;
   }
-  if (!result.error && body?.ok === false && body.error?.code === 'not_found') throw new DecisionFailure('profile_missing');
+  if (!result.error && body?.ok === false && body.error?.code === 'not_found') {
+    if (profileUse !== DEFAULT_PROFILE_USE) {
+      throw new DecisionFailure('profile_missing', `No model configured for decision/${profileUse}. Create it with: total-recall ai-models profile set --app decision --use ${profileUse} --provider openrouter --model <model-id>`);
+    }
+    throw new DecisionFailure('profile_missing');
+  }
   if (body?.ok === true) throw new DecisionFailure('profile_invalid');
   throw new DecisionFailure('profile_unavailable');
 }
@@ -37,7 +50,7 @@ function savedConfig() {
   try { saved = JSON.parse(process.env.TR_PLUGIN_CONFIG || '{}'); }
   catch { throw new DecisionFailure('config_invalid'); }
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)
-      || ['model', 'provider', 'credential', 'credentialSource'].some(key => saved[key] != null && typeof saved[key] !== 'string')) {
+      || ['model', 'provider', 'credential', 'credentialSource', 'profile'].some(key => saved[key] != null && typeof saved[key] !== 'string')) {
     throw new DecisionFailure('config_invalid');
   }
   return saved;
@@ -54,15 +67,17 @@ function configuredEndpoint(value) {
   catch { throw new DecisionFailure('endpoint_invalid'); }
 }
 
-export function* resolveConfigs(options) {
+export function* resolveConfigs(options = {}) {
   const saved = savedConfig();
   const explicitModel = (options.model || saved.model || process.env.DECISION_MODEL || '').trim();
-  const targets = explicitModel ? [null] : defaultTargets();
+  const profileUse = normalizeProfileUse(options.profile ?? options.profileUse ?? saved.profile ?? process.env.DECISION_PROFILE);
+  const profileKey = `decision/${profileUse}`;
+  const targets = explicitModel ? [null] : defaultTargets(profileUse);
   const explicitTarget = options.provider || options.credential || options.endpoint;
   for (const [index, target] of (explicitTarget ? targets.slice(0, 1) : targets).entries()) {
     const provider = target?.provider || (options.provider || saved.provider || process.env.DECISION_PROVIDER || 'openrouter').trim();
     const model = explicitModel || target.model;
-    const identity = { provider, model, profile: target ? DEFAULT_PROFILE : null };
+    const identity = { provider, model, profile: target ? profileKey : null, profileUse };
     const primary = index === 0;
     try {
       yield { ...identity, config: targetConfig(identity, options, {
@@ -91,10 +106,11 @@ function targetConfig(config, options, { credential, credentialSource }) {
   }
   const approved = configuredEndpoint(process.env.DECISION_ENDPOINT || DEFAULT_ENDPOINT);
   const endpoint = configuredEndpoint(options.endpoint || approved);
-  if (endpoint !== approved && !(approved === DEFAULT_ENDPOINT && endpoint === FALLBACK_ENDPOINT)) {
+  const officialApproved = OFFICIAL_OPENROUTER_ENDPOINTS.has(approved);
+  if (endpoint !== approved && !(officialApproved && OFFICIAL_OPENROUTER_ENDPOINTS.has(endpoint))) {
     throw new DecisionFailure('endpoint_override');
   }
-  const official = endpoint === DEFAULT_ENDPOINT || endpoint === FALLBACK_ENDPOINT;
+  const official = OFFICIAL_OPENROUTER_ENDPOINTS.has(endpoint);
   const credentials = credential ? [credentialName(credential)]
     : credentialSource === 'openrouter' ? [OPENROUTER_CREDENTIAL]
       : credentialSource === 'dedicated' || !official ? [CREDENTIAL] : [CREDENTIAL, OPENROUTER_CREDENTIAL];

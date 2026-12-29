@@ -1,75 +1,58 @@
 ---
 name: start
-description: "Use this skill when the user types /start or opens a new session in any repository. Runs the Total Recall brief (npx total-recall brief), reports what matters, then follows the repository's own start skill when it has one. MANDATORY: read fully before executing."
+description: "Global Unified Start & Status (< 2s) across every machine and folder: open the live Unified Command Center in the harness's included browser (never external Chrome) and report Companies (iiiii Holdco), Home (family-hub), Jobs (JSN), Projects, Mailboxes, Alerts, and System Health."
 repo_scoped: false
 ---
 
-# /start — global session start
+<!-- total-recall:skill-router:v1 -->
 
-Every repository gets the same first step; each repository may add its own.
+# Global Unified Start & Status — Every Machine, Every Folder (< 2s)
 
-## 1. Shared runtime preflight (always)
+This skill is **global (`repo_scoped: false`)** and works **identically on every machine** (`macmini`, `gregs-macbook-pro`, any mesh client) and **in every folder or repository** whenever Greg types `start`, `/start`, or `status`.
 
-Use the installed CLI from the current repository: `./total-recall startup-check ensure --json`, or `total-recall startup-check ensure --json` when there is no repo launcher. This explicit /start step starts only missing configured managed local services. Ordinary `brief` remains read-only. Read `references/runtime-contract.md` for readiness boundaries. The functional `scripts/start-session.mjs` wrapper performs the preflight and brief with bounded child processes.
+## Non-Negotiable Rules
+1. **INCLUDED BROWSER ONLY — NEVER OPEN EXTERNAL CHROME:**
+   - Open `dashboardUrl` **inside the active harness's built-in / included browser** (Antigravity `browser` subagent/webview, DSH/Cursor/Windsurf/VS Code built-in browser/Simple Browser, or harness browser tool).
+   - **NEVER** call `/usr/bin/open`, `open -a "Google Chrome"`, or launch external Chrome.
+2. **FAST (< 2s) BY DEFAULT:**
+   - Never run a slow multi-minute sequential sweep on `start`.
+   - Use the materialized `~/.present/context.json` snapshot and `scripts/fast-start.mjs`, which resolves in **< 2 seconds** on any machine (serving locally on Mac mini or syncing cached HTML from `macmini` on thin clients).
+   - Only run a full live rebuild (`--refresh`) when Greg explicitly asks to refresh or the cache is missing.
+3. **SAME BEHAVIOR EVERYWHERE:**
+   - Do not create divergent folder-only `start` overrides that drop the dashboard or Companies/Home/Jobs status.
+   - If a repo has a verified `repo_scoped: true` pointer/supplement (such as `portfolio-site` career counseling), run this global unified start FIRST, then note repo-specific context only if relevant.
+4. **ROLE & SCHEDULE BOUNDARY:**
+   - Act as Greg's direct, action-first **CTO, Accountability Partner, Career Counselor, Business Consultant, and Home Manager**.
+   - **Boundary:** Hannah works late Fri/Sat/Sun and Mondays `12:00–9:00 pm MT`. Keep Sat/Sun/Mon mornings free until `1:00 pm MT`; protect pets, cooking, cleaning, errands, and time with Hannah.
 
-Report server health, authenticated brain access, daemon identity, SSSS tooling, and current-app readiness separately. An undeclared app remains unknown; shared readiness proves only shared runtime health. Supply app check/start command names only when the owning repository explicitly registers those commands. Never guess commands or start sibling repositories. Never change credentials or permission scopes merely to make a check pass.
+## Fast Unified Sequence (< 2s)
+1. **Preflight (if not already active in this session):**
+   - Run `total-recall tr-preflight --ack --task "start" --action read` standalone and require `ready:true`.
+2. **Instant Unified Snapshot + Local Dashboard URL (< 2s):**
+   - Run:
+     ```bash
+     node ~/.agent/skills/start/scripts/fast-start.mjs
+     ```
+   - This works identically from any folder on any machine. It returns JSON containing:
+     - `dashboardUrl` (Unified Command Center: `http://127.0.0.1:<port>/`)
+     - `holdcoUrl` (`iiiii` Holdco Dashboard: `http://127.0.0.1:<port>/holdco`)
+     - `present` (`companies`, `projects`, `schedule`, `messages`, `alerts`, `system`, `homeObservedAt`, `news`)
+     - `repo` (current folder `branch` and `dirty` count)
+     - `highlights` (cached KPIs, timestamp, top alerts)
+3. **Open in the Harness's Included Browser:**
+   - Immediately open `dashboardUrl` in the active harness's built-in browser and leave the tab open for Greg.
+   - Do **not** invoke `/usr/bin/open` or external Chrome.
+4. **Deliver Crisp Executive Status (All Areas):**
+   1. **Dashboard Open:** Confirm `dashboardUrl` is open in the included browser (and list `holdcoUrl` as plain code text).
+   2. **Right Now (`America/Denver` time):** Current time, Hannah schedule boundary if applicable, active block, and top next action.
+   3. **Companies (`iiiii` Holdco):** Operating companies count (`13`), goals/dated targets, pending payment requests, and scope gaps.
+   4. **Home (`family-hub`):** Groceries, honey-do, tasks, and calendar freshness (`homeObservedAt`).
+   5. **Jobs (`JSN`):** Upcoming schedule count, decisions (`needs_input`), `needs_documents`, and job-mail status.
+   6. **Projects (`Project Manager` & Current Repo):** Portfolio totals (`Complete`, `Ready`, `Canceled`, `On hold`) plus current folder branch and dirty file count.
+   7. **Mailboxes, Alerts & System Health:** Unread mail count, Operator Alerts count + top items, disk/RAM, and Total Recall Cloud runtime (`cloud.mesh.ultrachat.app:3900`).
 
-The registered `startup-check` composable wrapper resolves the native builtin or one verified source checkout from existing registered repository roots. `TR_STARTUP_CLI` is an explicit optional override; ambiguous or missing sources fail. If that wrapper is unavailable, try the native `startup` command and report unsupported checks when the installed package lacks it. Do not auto-download a package or claim the runtime was checked.
-
-
-Before reporting an unreachable server, allow the bounded transport retry in the startup command to finish. Health and authenticated-instructions requests each allow ten seconds and one retry. HTTP authorization errors, unrecognized responses, and foreign/unknown process identities remain failures. Recheck shared startup once after the product bootstrap when it initially reported only transport failures; report the latest verified result and note any recovery. Never restart a live process to conceal a timeout.
-
-Use `startup-check check --json`, `status --json`, and `daemon status` to diagnose a running system. `doctor` checks installation prerequisites and free ports: its occupied-port message alone does not prove a running Total Recall server is unhealthy. Verify the listener identity before interpreting it as a conflict.
-
-Verify `help daemon --json` and `help startup --json` using the installed CLI. Missing `docs/reference/cli-reference.md` is a package defect; restore the matching canonical reference and its packaging entry, then re-run installed help. Do not invent an unsupported service command.
-
-## 2. Brief (always)
-
-From the repository root run the Total Recall brief, via the repo launcher when
-one exists:
-
-```bash
-./total-recall brief      # or: npx total-recall brief
-```
-
-It is read-only and prints, for the repo you are in: local time, timezone and
-UTC; branch, dirty files, last commit; the project id (random UUID) and the
-project groups it belongs to; the compiled rules count and when they were
-compiled; installed skills; composable commands (with risk class); secrets
-health as **counts only** (rotation due, reused values, untracked); pending
-daemon tasks; mesh status; in-progress and planned trackers; openwiki pages; and
-what to do next. Add `--mesh` to ping every mesh node, `--json` to parse it.
-
-If `brief` is missing (`Unknown command: brief`), the global commands are not
-installed on this machine: say so and fall back to `npx total-recall --help`,
-`git status`, and the repo's openwiki.
-
-## 3. Repo start (when present)
-
-If the brief's **Next** line names a repo start skill
-(`.agent/skills/start/SKILL.md` in that repo), read it fully and follow it only when it is repo-owned (`repo_scoped: true` or verified distinct repository instructions). A `repo_scoped: false` shared copy is this same workflow: do not recursively invoke it. Product-specific
-servers, logins, browser panes, and other product-specific steps live there,
-never here. If there is none, read the openwiki entry page and the repo's
-`repo-expert` skill it names before changing code.
-
-## 4. Report to the user
-
-Keep it short:
-
-1. One line: repo, branch, what is in progress (trackers), anything uncommitted.
-   Then the domain in one line: providers it holds keys for, integrations,
-   automations, launchers — this is what you may explore and run (through the
-   Total Recall CLI and the repo's own launchers) without asking where things are.
-2. The brief's **Warnings**, each with the command that shows detail. Never
-   print secret values or masked fragments; counts and key names only.
-3. What the repo's start skill did (server up, URL opened…), if it ran.
-4. Ask what to work on only if the user has not already said.
-
-## Rules
-
-- Do not fix warnings during /start unless the user asks; list them. A warning
-  that blocks the work the user asked for gets fixed as part of that work.
-- Data freshness: say when something the brief reports is old (for example
-  openwiki last updated months ago, surfaces not compiled recently).
-- Everything here goes through the Total Recall CLI. If a step is repeated in
-  every session, update the builtin `src/cli/brief.mjs` through the owning repository project plan. `brief` is a builtin, so `command update brief` cannot replace its implementation.
+## Deeper Operations (On Demand — Only When Requested or Editing Code)
+- **Live refresh:** Run `node ~/.agent/skills/start/scripts/fast-start.mjs --refresh` (or click `Refresh briefing` inside the dashboard).
+- **Project Manager before code edits:** Load `total-recall context --skill project-management` standalone, run `total-recall project-manager status|plan|board`, inspect unread messages (`project-manager msg list`), read/update the 5 project docs (`AUDIT`, `PRD`, `ARCHITECTURE`, `DEVELOPMENT_PLAN`, `PROJECT_TRACKER`), and record receipts via `total-recall project-manager log`.
+- **Topology & Host Rules:** Cloud (`cloud.mesh.ultrachat.app:3900`) is the sole Total Recall HTTP server and daemon. Mac mini (`macmini.mesh.ultrachat.app`) is the sanctioned dev and gate host. Thin clients (MacBook Pro, etc.) never start local server/daemon/tunnel LaunchAgents.
+- **Guardrails:** Never invoke native Google Workspace / `personal_context` connectors during MCP sessions; route via Total Recall CLIs. Always pipe immediate EOF to `auth secret set --stdin`. Report breakage immediately and fix at the source.

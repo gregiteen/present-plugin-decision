@@ -9,7 +9,20 @@ export class Decision {
     this.latencyMs = meta.latencyMs || 0;
     this.cost = meta.cost ?? payload.usage?.cost ?? 0;
     this.endpointUsed = meta.endpointUsed || '';
-    this.inputTokens = payload.usage?.prompt_tokens ?? meta.inputTokens ?? 0;
+    this.inputTokens = payload.usage?.input_tokens ?? payload.usage?.prompt_tokens ?? meta.inputTokens ?? 0;
+  }
+
+  /**
+   * Access a bounding box answer [x1, y1, x2, y2] by question key (Decisions API v1).
+   */
+  box(key, defaultVal = null) {
+    const ans = this.answers[key];
+    if (!ans) return defaultVal;
+    const coords = Array.isArray(ans) ? ans : (Array.isArray(ans.box) ? ans.box : ans.value);
+    if (Array.isArray(coords) && coords.length === 4 && coords.every(n => typeof n === 'number' && Number.isFinite(n))) {
+      return coords;
+    }
+    return defaultVal;
   }
 
   /**

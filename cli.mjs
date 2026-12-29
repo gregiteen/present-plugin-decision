@@ -169,7 +169,7 @@ CMD.run = async (subArgs, opts) => {
     if (!parsed) return failDecision('state_json_invalid', opts.json, 1);
     state = parsed;
   }
-  if (!questions || typeof questions !== 'object' || Array.isArray(questions) || !Object.keys(questions).length || Object.values(questions).some(question => !question || !['choice', 'noul', 'score'].includes(question.type))) return failDecision('questions_invalid', opts.json, 1);
+  if (!questions || typeof questions !== 'object' || Array.isArray(questions) || !Object.keys(questions).length || Object.values(questions).some(question => !question || !['choice', 'noul', 'score', 'box'].includes(question.type))) return failDecision('questions_invalid', opts.json, 1);
   if (typeof state !== 'object' || Array.isArray(state)) return failDecision('state_invalid', opts.json, 1);
   const decision = await requestConfiguredDecision({ ...opts, state, questions });
   if (!decision) {
@@ -212,7 +212,16 @@ CMD.run = async (subArgs, opts) => {
   const answers = {};
   for (const key of Object.keys(questions)) {
     const e = gated.evaluations[key];
-    answers[key] = { choice: decision.choice(key), score: decision.score(key), noul: decision.noul(key), probability: decision.probability(key), confidence: decision.confidence(key), answered: key in decision.answers, act: e ? e.act : true };
+    answers[key] = {
+      choice: decision.choice(key),
+      score: decision.score(key),
+      noul: decision.noul(key),
+      ...(questions[key]?.type === 'box' ? { box: decision.box(key) } : {}),
+      probability: decision.probability(key),
+      confidence: decision.confidence(key),
+      answered: key in decision.answers,
+      act: e ? e.act : true,
+    };
   }
   const out = { ok: true, act: gated.act, outcome: gated.act ? 'decision' : 'abstained', answers, model: decision.modelVersion, endpoint: decision.endpointUsed, latency_ms: decision.latencyMs, cost_usd: decision.cost };
   if (!gated.act) process.exitCode = 4;
@@ -339,6 +348,7 @@ Subcommands:
 
 Options:
   --json                   Output structured JSON results
+  --profile <use>          AI Models decision/<use> profile (default: default; e.g. browser-fast)
   --model <id>             Override the model from saved configuration, DECISION_MODEL or AI Models decision/default
   --endpoint <url>         Decision endpoint override
   --timeout <ms>           Decision timeout in milliseconds
@@ -361,7 +371,7 @@ export async function run(argv) {
   const opts = { json };
   for (let i = 1; i < args.length; i++) {
     if (args[i] === '--json') continue;
-    const m = args[i].match(/^--(model|endpoint|timeout|provider|credential)(?:=(.*))?$/);
+    const m = args[i].match(/^--(model|endpoint|timeout|provider|credential|profile)(?:=(.*))?$/);
     if (m) {
       const value = m[2] ?? args[++i];
       if (!value || value.startsWith('--')) {

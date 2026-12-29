@@ -317,3 +317,87 @@ test('Decision reports only provider credit failures and passes the Auth referen
     { provider: 'openrouter', status: 402, code: undefined, credential: 'APP_MODEL_KEY', app: 'decision', use: 'default' },
   ]);
 });
+
+test('requestAgyDecision skips synchronous agy CLI cold boot on large batches with tight timeouts', async () => {
+  const { AGY_MAX_FAST_BATCH_QUESTIONS, AGY_MIN_LARGE_BATCH_TIMEOUT_MS } = await import('../src/client.mjs');
+  const largeQuestions = Object.fromEntries(
+    Array.from({ length: AGY_MAX_FAST_BATCH_QUESTIONS + 4 }, (_, i) => [`q_${i}`, { type: 'noul', instructions: `Rule ${i}` }])
+  );
+  let spawned = 0;
+  const spawnFn = () => {
+    spawned += 1;
+    return {
+      status: 0,
+      stdout: JSON.stringify({
+        event: 'result',
+        result: {
+          status: 'SUCCESS',
+          structured_output: {
+            answers: Object.fromEntries(Object.keys(largeQuestions).map(k => [k, { probability: 0.9 }])),
+          },
+        },
+      }),
+    };
+  };
+
+  const skipped = await requestDecision({
+    provider: 'agy',
+    model: 'gemini-4-hydrogen-low',
+    questions: largeQuestions,
+    timeoutMs: 8000,
+    spawnFn,
+  });
+  assert.equal(skipped, null);
+  assert.equal(spawned, 0);
+
+  const allowed = await requestDecision({
+    provider: 'agy',
+    model: 'gemini-4-hydrogen-low',
+    questions: largeQuestions,
+    timeoutMs: AGY_MIN_LARGE_BATCH_TIMEOUT_MS,
+    spawnFn,
+  });
+  assert.ok(allowed);
+  assert.equal(spawned, 1);
+  assert.equal(allowed.noul('q_0'), true);
+});
+
+test('OpenRouter Decisions v1 parses box coordinates and usage.input_tokens', async () => {
+  const { DEFAULT_ENDPOINT } = await import('../src/client.mjs');
+  assert.equal(DEFAULT_ENDPOINT, 'https://openrouter.ai/api/v1/decisions');
+  let calledUrl = '';
+  const decision = await requestDecision({
+    provider: 'openrouter',
+    apiKey: 'fixture-key',
+    model: 'typesafe/jev-1.16',
+    state: { viewport: '1280x800', elements: ['@e1 button "Sign In"'] },
+    questions: {
+      op: { type: 'choice', options: ['CLICK', 'TYPE_TEXT'], instructions: 'Pick next browser op' },
+      target_box: { type: 'box', instructions: 'Locate Sign In button' },
+      escalate: { type: 'noul', instructions: 'Needs deliberation?' },
+    },
+    fetchFn: async (url) => {
+      calledUrl = String(url);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: 'typesafe/jev-1.16',
+          answers: {
+            op: { type: 'choice', choice: 'CLICK', probabilities: { CLICK: 0.97, TYPE_TEXT: 0.03 } },
+            target_box: { type: 'box', box: [120, 340, 260, 388], confidence: 0.94 },
+            escalate: { type: 'noul', noul: 0.08 },
+          },
+          usage: { input_tokens: 412, output_tokens: 0, cost: 0.00000865 },
+        }),
+      };
+    },
+  });
+  assert.ok(decision);
+  assert.equal(calledUrl, 'https://openrouter.ai/api/v1/decisions');
+  assert.equal(decision.choice('op'), 'CLICK');
+  assert.deepEqual(decision.box('target_box'), [120, 340, 260, 388]);
+  assert.equal(decision.noul('escalate'), false);
+  assert.equal(decision.probability('escalate'), 0.08);
+  assert.equal(decision.inputTokens, 412);
+});
