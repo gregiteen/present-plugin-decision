@@ -1,6 +1,7 @@
 node_modules/
 .env*
 .agent/skills/total-recall/
+.agent/skills/start/
 dist/
 *.ucw.json
 reports/
