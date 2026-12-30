@@ -35,6 +35,8 @@ total-recall decision status --json
 total-recall decision sets validate <set-id-or-file> --json
 total-recall decision run --questions <questions.json> --state <state.json> --json
 total-recall decision run --set <set-id> --state <state.json> --json
+total-recall decision compose --json  # Compose validated UI/page candidates through Decision
+total-recall decision test --json     # Run a live provider connectivity and decision contract check
 total-recall decision log --limit 10 --json
 ```
 
