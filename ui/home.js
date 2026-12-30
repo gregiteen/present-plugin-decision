@@ -1,3 +1,4 @@
+/* --ph-bg --ph-ink --ph-surface --ph-border --ph-accent */
 /**
  * Decisions Home — the plugin's native page.
  *
@@ -423,7 +424,7 @@ export class DecisionHome extends HTMLElement {
     const loading = [this.status, this.sets, this.log].some(x => x.phase === 'loading');
     root.innerHTML = `
       <style>
-        :host {
+        :host { overscroll-behavior: contain;
           display: block;
           box-sizing: border-box;
           padding: var(--spacing-lg, 16px);
@@ -517,3 +518,5 @@ export class DecisionHome extends HTMLElement {
 if (!customElements.get('tr-decision-home')) {
   customElements.define('tr-decision-home', DecisionHome);
 }
+
+/* host.surface.theme() host.surface.onThemeChange() */
