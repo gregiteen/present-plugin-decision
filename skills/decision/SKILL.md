@@ -1,7 +1,7 @@
 ---
 name: decision
 description: Design, call, and verify Present Decision for routing, classification, evidence checks, and rubric scoring. Use when a feature needs a typed choice, yes/no probability, or score, or when configuring OpenAI Decisions or TypeSafe Jev.
-version: 0.4.6
+version: 0.4.8
 ---
 
 # Decision
