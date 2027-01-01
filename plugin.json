@@ -91,17 +91,57 @@
       {
         "name": "status",
         "description": "Show plugin configuration, ordered profile targets and status",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Show plugin configuration, ordered profile targets and status.",
+        "returns": {
+          "ok": "boolean",
+          "status": "decision readiness and capability state",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present decision status --json"
+        ],
+        "next_commands": [
+          "present decision sets --json",
+          "present decision log --json"
+        ]
       },
       {
         "name": "run",
         "description": "Run a typed decision with --questions <json|file> or --set <set-id>; defaults to the decision/default profile chain",
-        "effect": "write"
+        "effect": "write",
+        "when_to_use": "Run a typed decision with --questions <json|file> or --set <set-id>; defaults to the decision/default profile chain.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for decision run",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present decision run --json"
+        ],
+        "next_commands": [
+          "present decision status --json"
+        ]
       },
       {
         "name": "sets",
         "description": "Manage question sets: list, show <id>, validate [file|id]",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Manage question sets: list, show <id>, validate [file|id].",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for decision sets",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present decision sets --json"
+        ],
+        "next_commands": [
+          "present decision status --json"
+        ]
       },
       {
         "name": "compose",
@@ -140,17 +180,56 @@
             "label": "Saved page title",
             "type": "string"
           }
+        ],
+        "when_to_use": "Use Jev to choose SSSS blocks for a plugin Home or a named saved page. For a saved page, pass --page and --title with an explicit --brain.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for decision compose",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present decision compose --plugin <plugin> --intent <intent> --json"
+        ],
+        "next_commands": [
+          "present decision status --json"
         ]
       },
       {
         "name": "log",
         "description": "View decision event log with --set, --since, --limit",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "View decision event log with --set, --since, --limit.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for decision log",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present decision log --json"
+        ],
+        "next_commands": [
+          "present decision status --json"
+        ]
       },
       {
         "name": "test",
         "description": "Live smoke test against an explicit model or the configured profile chain",
-        "effect": "write"
+        "effect": "write",
+        "when_to_use": "Live smoke test against an explicit model or the configured profile chain.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for decision test",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present decision test --json"
+        ],
+        "next_commands": [
+          "present decision status --json"
+        ]
       }
     ]
   },
